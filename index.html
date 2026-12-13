@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pariwaar Inners</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0e0c16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pariwaar">
+<style>
+  html,body{margin:0;height:100%;background:#0e0c16;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#f2effa;background:#0e0c16}
+  #splash img{width:92px;height:92px;border-radius:24px;box-shadow:0 12px 40px rgba(255,46,126,.35)}
+  #splash b{font-size:20px}
+  #splash small{opacity:.7;font-size:14px;text-align:center;padding:0 30px;line-height:1.45}
+  #splash i{width:30px;height:30px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#ff5a3c;animation:s .9s linear infinite}
+  #splash button{margin-top:6px;padding:12px 22px;border-radius:14px;border:0;background:linear-gradient(135deg,#ff5a3c,#ff2e7e);color:#fff;font-weight:700;font-size:15px}
+  @keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="splash"><img src="apple-touch-icon.png" alt=""><b>Pariwaar Inners</b><i id="spin"></i><small id="msg">Opening…</small></div>
+<script src="config.js"></script>
+<script>
+(function () {
+  var KEY = 'pariwaar_app_html';
+  var HEAD = '<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">' +
+    '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">' +
+    '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Pariwaar">' +
+    '<meta name="theme-color" content="#0e0c16"><script src="config.js"><\/script><script src="bridge.js"><\/script>';
+  function fail(t) { document.getElementById('spin').style.display = 'none'; document.getElementById('msg').innerHTML = t + '<br><br><button onclick="location.reload()">Try again</button>'; }
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function good(h) { return h && /<html|<!doctype/i.test(h) && h.indexOf('id="billForm"') > 0; }
+  function show(h) {
+    h = h.replace(/<base[^>]*>/i, '').replace(/<head>/i, '<head>' + HEAD);
+    document.open(); document.write(h); document.close();
+  }
+  function fetchLatest(ms) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctl) ctl.abort(); }, ms);
+    return fetch(window.APP_URL + '?raw=1&t=' + Date.now(), { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { return r.text(); })
+      .then(function (h) { clearTimeout(t); if (good(h)) { put(KEY, h); return h; } return null; })
+      .catch(function () { clearTimeout(t); return null; });
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if (!window.APP_URL || !/^https?:\/\//.test(window.APP_URL)) { fail('App link not set yet. Open <b>config.js</b> and paste your Apps Script <b>/exec</b> link.'); return; }
+  var saved = get(KEY);
+  if (good(saved)) {
+    // Open instantly from the copy on this phone; quietly fetch any update for next time.
+    if (navigator.onLine !== false) fetchLatest(20000);
+    show(saved);
+  } else {
+    if (navigator.onLine === false) { fail('Connect to the internet once to set up the app. After that it opens without internet.'); return; }
+    document.getElementById('msg').textContent = 'Setting up for the first time…';
+    fetchLatest(30000).then(function (h) { if (h) show(h); else fail('Could not reach the app. Check the link in config.js and your internet.'); });
+  }
+})();
+</script>
+</body>
+</html>
